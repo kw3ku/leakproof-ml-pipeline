@@ -1,5 +1,5 @@
 # leakproof-ml-pipeline
-A production-grade, end-to-end machine learning pipeline built on the California Housing dataset. This repository demonstrates how to architect a robust predictive system by maintaining strict causal data boundaries, rectifying skewed real-world feature distributions, and applying cross-validated model tuning.
+An end-to-end machine learning pipeline built on the California Housing dataset. This repository demonstrates how to architect a robust predictive system by maintaining strict causal data boundaries, rectifying skewed real-world feature distributions, and applying cross-validated model tuning.
 
 ## 🏗️ Project Architecture & Workflow
 
