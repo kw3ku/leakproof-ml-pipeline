@@ -2,6 +2,21 @@
 
 A leakage-aware, end-to-end machine learning project using the California Housing dataset. The project combines exploratory analysis, distribution remediation, five-fold cross-validation, model comparison, held-out testing, and final pipeline fitting.
 
+
+
+## Visual evidence
+
+![Feature distributions and outliers](images/subplots.png)
+
+![Capped target distribution](images/capped.png)
+
+![Below-cap target distribution](images/uncapped.png)
+
+![Raw, square-root, and Yeo-Johnson comparison](images/plot_comparison_3_transf.png)
+
+![Training feature correlation heatmap](images/corr_heatmap.png)
+
+
 ## Project status
 
 This repository is not production-deployed. The current status is:
