@@ -86,9 +86,7 @@ Missing `total_bedrooms` values remain in the raw train/test splits. The imputer
 
 - `ML_pipeline_final.ipynb` — final EDA and leakage-aware modeling notebook
 - `housing.csv` — source California housing data
-- `recommended_ml_to_llm_roadmap.md` — next-project and learning roadmap
-- `README_new.md` — earlier README draft
-- `model_comparison.md` — old-versus-new methodology comparison
+- `images/` — EDA and model comparison figures
 
 ## Run the final notebook
 
@@ -142,16 +140,12 @@ joblib.dump(forest_pipeline, "housing_forest_pipeline.joblib")
 saved_pipeline = joblib.load("housing_forest_pipeline.joblib")
 ```
 
-## Next learning step
+## Next project direction
 
-Complete one classification project before deep learning. Customer churn prediction is a strong first choice because it teaches categorical encoding, class imbalance, precision, recall, F1, ROC-AUC, and threshold decisions.
-
-The detailed roadmap is in `recommended_ml_to_llm_roadmap.md`.
+Future work may include adding a serialized inference pipeline and building a classification project with imbalanced metrics.
 
 ## Limitations
 
 - The target is capped in the source data.
-- The data is historical and limited to this census sample.
-- The project does not model prices at or above $500,000.
-- Cross-validation and test results describe the below-cap population only.
-- No external deployment or monitoring is implemented yet.
+- The project does not model homes at or above $500,000.
+- No external deployment or monitoring is implemented.
