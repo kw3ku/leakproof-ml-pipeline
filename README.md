@@ -1,127 +1,166 @@
-# leakproof-ml-pipeline
-An end-to-end machine learning pipeline built on the California Housing dataset. This repository demonstrates how to architect a robust predictive system by maintaining strict causal data boundaries, rectifying skewed real-world feature distributions, and applying cross-validated model tuning.
+﻿# leakproof-ml-pipeline
 
-## 🏗️ Project Architecture & Workflow
-
-To maintain absolute data integrity, this pipeline follows a strict, non-negotiable sequential execution flow to ensure that statistical data properties from unseen data never contaminate the training cycle.
-
-[Raw Data Input]│
-▼
-[1. Train/Test Split] ───► Isolate Test Partition (20%)│
-▼[2. Imputation Stage] ───► Compute Median on X_train ONLY ───► Backfill Both Splits│
-▼[3. Statistical EDA]  ───► Pearson Correlation Matrix via X_train│
-▼[4. Feature Engineers] ───► Fit Yeo-Johnson on X_train ───────► Project Both Splits│
-▼[5. Model Benchmarking] ──► Baseline Linear Regression vs. Optimized Random Forest
-
-#### First Statistical EDA
-The Exploratory Data Analysis (EDA) provides us with a first hand information about the data skewness, mean and possible outliers. This helps us to understand the data and clean and transform it for next stage of the model training and deployment. Shown below is the EDA figure. I identified wide range of outliers in population, household, median house value, median income, etc. and these variables needed transformation. 
-
-![Transformation Comparison Proof](images/subplots.png)
+A leakage-aware, end-to-end machine learning project using the California Housing dataset. The project combines exploratory analysis, distribution remediation, five-fold cross-validation, model comparison, held-out testing, and final pipeline fitting.
 
 
-### 🛑 Addressing the \$500K Artificial Data Cap
-#### Headline: Removing artificially capped target ceilings eliminates structural model bias.
 
-Exploratory analysis via feature box plots revealed a severe accumulation of outlier records locked exactly at **\$500,000** for `median_house_value`. This indicates an upper-bound truncation during the census collection phase.
+## Visual evidence
 
-![Transformation Comparison Proof](images/capped.png)
+![Feature distributions and outliers](images/subplots.png)
 
-#### Example: Filtering Truncated Points
-Allowing a regression or tree framework to train on truncated ceilings forces the algorithms to learn an artificial flat-line trend, causing major underestimation at the premium end of the spectrum. To protect model accuracy, I applied a strict filter to isolate genuine market behavior:
+![Capped target distribution](images/capped.png)
+
+![Below-cap target distribution](images/uncapped.png)
+
+![Raw, square-root, and Yeo-Johnson comparison](images/plot_comparison_3_transf.png)
+
+![Training feature correlation heatmap](images/corr_heatmap.png)
+
+
+## Project status
+
+This repository is not production-deployed. The current status is:
+
+- Leakage-aware training and evaluation workflow complete
+- Linear Regression and Random Forest compared with five-fold cross-validation
+- Random Forest selected from cross-validation
+- Random Forest refitted on all training data
+- Final held-out test RMSE and R² measured
+- Production serialization, API deployment, monitoring, and CI still not implemented
+
+## Modeling objective
+
+Estimate California housing values below the dataset's $500,000 target ceiling. The threshold is modeled as censored data rather than ordinary housing outliers.
+
+The results therefore apply to the below-$500,000 population and do not include the 992 records at or above the target ceiling.
+
+## Workflow
+
+1. Load raw California housing data.
+2. Explore missing values, skew, outliers, and target capping.
+3. Compare raw, square-root, and Yeo-Johnson distributions.
+4. Define the below-$500,000 modeling population.
+5. Separate features and target.
+6. Split once into 80% training and 20% held-out test data.
+7. Define imputation and Yeo-Johnson transformation inside a scikit-learn pipeline.
+8. Run five-fold cross-validation on the training portion only.
+9. Compare Linear Regression and Random Forest.
+10. Refit the selected Random Forest pipeline on all training data.
+11. Predict and evaluate once on the held-out test set.
+
+## Preprocessing pipeline
+
+`SimpleImputer(strategy="median")` and `PowerTransformer(method="yeo-johnson")` are fitted through pipelines on training data only:
+
+- `population`
+- `total_rooms`
+- `total_bedrooms`
+- `households`
+- `median_income`
+
+These columns pass through unchanged:
+
+- `longitude`
+- `latitude`
+- `housing_median_age`
+
+No test median or test Yeo-Johnson parameter is used during model evaluation.
+
+## Five-fold cross-validation results
+
+Cross-validation was performed on the 80% training portion using shuffled five-fold splits.
+
+| Model | Mean RMSE | RMSE standard deviation | Mean R² | R² standard deviation |
+|---|---:|---:|---:|---:|
+| Linear Regression | $61,449.71 | $1,078.16 | 0.5976 | 0.0139 |
+| Random Forest | $44,778.04 | $1,103.21 | 0.7862 | 0.0123 |
+
+Random Forest had lower mean RMSE and higher mean R² across all folds and was selected as the final challenger.
+
+## Final held-out test result
+
+The Random Forest pipeline was fitted on all training data and evaluated once on the untouched 20% test set.
+
+| Metric | Result |
+|---|---:|
+| RMSE | $45,703.71 |
+| R² | 0.7821 |
+
+The held-out test RMSE was about $925 higher than the Random Forest cross-validation mean. The test R² was about 0.0041 lower. The close agreement is consistent with the cross-validation estimate, but it does not guarantee future statewide performance.
+
+## Train and test sizes
+
+- Training rows: 15,718
+- Test rows: 3,930
+- Training missing bedrooms: 151
+- Test missing bedrooms: 49
+
+Missing `total_bedrooms` values remain in the raw train/test splits. The imputer learns medians inside cross-validation folds and during the final pipeline fit.
+
+## Project files
+
+- `ML_pipeline_final.ipynb` — final EDA and leakage-aware modeling notebook
+- `housing.csv` — source California housing data
+- `images/` — EDA and model comparison figures
+
+## Run the final notebook
+
+Open `ML_pipeline_final.ipynb` in Jupyter Lab or VS Code and run all cells from a clean kernel.
+
+Required Python packages:
+
+```text
+pandas
+numpy
+matplotlib
+seaborn
+scikit-learn
+joblib
+```
+
+Install if needed:
+
+```bash
+pip install pandas numpy matplotlib seaborn scikit-learn joblib
+```
+
+## Local inference example
+
+After fitting `forest_pipeline`, predict a single housing block:
 
 ```python
-# Filter out capped census blocks
-df_clean = df_new_numeric[df_new_numeric['median_house_value'] < 500000]
-```
-![Transformation Comparison Proof](images/uncapped.png)
+import pandas as pd
 
-### 📊 The Transformation Proof: Visualizing Distribution Symmetry
-#### Headline: Side-by-side distribution analysis proves why parametric power transformations outperform static math operators.
+new_house = pd.DataFrame([{
+    "longitude": -122.23,
+    "latitude": 37.88,
+    "housing_median_age": 41,
+    "total_rooms": 880,
+    "total_bedrooms": 129,
+    "population": 322,
+    "households": 126,
+    "median_income": 8.3252,
+}])
 
-To find the absolute best way to normalize our skewed features, our pipeline evaluated three distinct states: Raw Data, a standard Square Root (`np.sqrt`) transformation, and the optimized Yeo-Johnson Power Transformation.
-
-
-
-#### Example: The Search for the Optimal Curve
-When looking at the plots side by side:
-1. **Raw Volume Features:** Exhibited sharp cliffs on the left with long, volatile tails trailing out to the right, creating heavy algorithmic bias.
-2. **Square Root Transformation:** While pulling the extreme values inward, it under-corrected the dataset, leaving a distinct, visible right-hand lean.
-3. **Yeo-Johnson Transformation:** Successfully re-spaced the data coordinates into a near-perfectly symmetrical Gaussian bell curve centered at zero variance. 
-
-This proves that instead of applying arbitrary math functions, utilizing an optimized power transformer guarantees our model receives perfectly balanced data distributions.
-
----
-### Plotting the Skewness 
-![Transformation Comparison Proof](images/plot_comparison_3_transf.png)
-
-### 📊 Distribution Skewness Side-by-Side Comparison
-|                    |   Raw Skewness |   Square Root Skewness |   Yeo-Johnson Skewness |
-|:-------------------|---------------:|-----------------------:|-----------------------:|
-| population         |         4.9614 |                 1.2313 |                 0.1112 |
-| total_rooms        |         4.2263 |                 1.3833 |                 0.1201 |
-| total_bedrooms     |         3.4806 |                 1.2286 |                 0.107  |
-| households         |         3.4092 |                 1.137  |                 0.1089 |
-| median_income      |         0.9138 |                 0.278  |                -0.0009 |
-| median_house_value |         0.7952 |                 0.2729 |                -0.0232 |
----
-
-## 🛠️ Key Engineering Features
-
-### 1. Zero-Leakage Data Hygiene
-* **The Problem:** Many baseline workflows execute global transformations (imputation, scaling) prior to dataset splitting. This leaks the variance, mean, and range of the test matrix into the model's training process.
-* **The Architecture:** This pipeline immediately splits the data into an **80/20 train/test distribution**. Missing entries in `total_bedrooms` (207 records) are resolved by calculating the median strictly from the training dataset and projecting it forward.
-
-### 2. Parametric Skew Remediation via Yeo-Johnson
-* **The Limitation of Log (`log1p`):** Standard log transformations overcorrected heavily right-skewed volume features like `population` (raw skew: 4.93) into structural left-skew configurations (~ -1.0).
-* **The Solution:** We implemented a parametric **Yeo-Johnson Power Transformation** to dynamically optimize lambda values per variable, drawing extreme distribution curves smoothly back into normal profiles.
-
-### 3. Spatial Isolation
-* Geographical attributes (`latitude` and `longitude`) along with `housing_median_age` are intentionally isolated from the power transformer to preserve unwarped spatial coordinate vectors.
-
----
-
-## 📊 Performance & Skewness Scorecard
-
-### Distribution Skew Correction
-The pipeline centers highly asymmetrical metrics safely within the optimal symmetric threshold of **-0.5 to 0.5**:
-
-| Feature Name | Raw Training Skew | Post-Transformation Skew | Engineering Action |
-| :--- | :---: | :---: | :---: |
-| `population` | **4.9358** | **0.1106** | Yeo-Johnson Transformed |
-| `total_rooms` | **4.1473** | **0.1213** | Yeo-Johnson Transformed |
-| `total_bedrooms` | **3.4595** | **0.1079** | Imputed + Transformed |
-| `households` | **3.4104** | **0.1095** | Yeo-Johnson Transformed |
-| `median_income` | **1.6466** | **-0.0025** | Yeo-Johnson Transformed |
-| `latitude` | **0.4659** | **0.4659** | Isolated (Preserved Spatial) |
-
-### Baseline vs. Challenger Model Outcome
-
-| Framework Model | Root Mean Squared Error (RMSE) | R² Score | Result Status |
-| :--- | :---: | :---: | :---: |
-| **Linear Regression (Baseline)** | ~\$69,000.00 | ~0.6400 | Underfits Spatial Data |
-| **Random Forest (Optimized)** | **~\$49,000.00** | **~0.8100** | **Production Winner** |
-
-* **Architectural Insight:** Linear models attempt to evaluate latitude and longitude as flat lines, entirely missing regional coordinate groupings. The Random Forest easily establishes non-linear grid splits, creating high-value bounding boxes over coastal and metropolitan tech hubs to reduce total error by roughly \$20,000.
-
----
-
-### Illustration of the Pearson correlation coefficients
-
-
-![Training Feature Correlation Heatmap](images/corr_heatmap.png)
-
-
-
-## 🚀 How to Run the Pipeline
-
-### Prerequisites
-Ensure you have Python 3.10+ and the required packages installed:
-```bash
-pip install pandas numpy scikit-learn matplotlib seaborn
+predicted_value = forest_pipeline.predict(new_house)[0]
+print(f"Estimated value: ${predicted_value:,.2f}")
 ```
 
-### Execution
-Run the complete automated pipeline using the terminal script entry:
-```bash
-python model_pipeline.py
+Save and load the fitted pipeline:
+
+```python
+import joblib
+
+joblib.dump(forest_pipeline, "housing_forest_pipeline.joblib")
+saved_pipeline = joblib.load("housing_forest_pipeline.joblib")
 ```
+
+## Next project direction
+
+Future work may include adding a serialized inference pipeline and building a classification project with imbalanced metrics.
+
+## Limitations
+
+- The target is capped in the source data.
+- The project does not model homes at or above $500,000.
+- No external deployment or monitoring is implemented.
